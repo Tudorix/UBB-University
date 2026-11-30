@@ -4,6 +4,9 @@ import Domain.Friendship;
 import Domain.User;
 import Exceptions.RepositoryException;
 import Repository.Repository;
+import Repository.PagingRepository;
+import Utils.Paging.Page;
+import Utils.Paging.Pageable;
 import Validator.Validator;
 
 import java.sql.*;
@@ -12,7 +15,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.function.Predicate;
 
-public class UserDbRepository implements Repository<Integer, User> {
+public class UserDbRepository implements PagingRepository<Integer, User> {
     private final String url;
     private final String username;
     private final String password;
@@ -197,6 +200,77 @@ public class UserDbRepository implements Repository<Integer, User> {
             throw new RepositoryException("Error updating user: " + e.getMessage(), e);
         }
         return null;
+    }
+
+    /**
+     * Counts the total number of users in the database.
+     *
+     * @param connection the database connection
+     * @return the total number of users
+     * @throws SQLException if there is an error during the counting process
+     */
+    private int count(Connection connection) throws SQLException {
+        String sql = "SELECT COUNT(*) AS count FROM public.users";
+        try (PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet result = statement.executeQuery()) {
+            int totalNumberOfMovies = 0;
+            if (result.next()) {
+                totalNumberOfMovies = result.getInt("count");
+            }
+            return totalNumberOfMovies;
+        }
+    }
+
+    /**
+     * Retrieves a page of users from the database based on the provided pagination information.
+     *
+     * @param pageable the pagination information, including page number and page size
+     * @return a Page object containing the users on the specified page and the total number of users
+     * @throws RepositoryException if there is an error during the retrieval process
+     */
+    @Override
+    public Page<User> findAllOnPage(Pageable pageable) {
+        try(Connection connection = DriverManager.getConnection(url, username, password)){
+            int totalNumberOfUsers = count(connection);
+            List<User> usersOnPage;
+            if(totalNumberOfUsers > 0){
+                usersOnPage = findAllOnPage(connection, pageable);
+            }else{
+                usersOnPage = new ArrayList<>();
+            }
+            return new Page<User>(usersOnPage, totalNumberOfUsers);
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Retrieves a list of users on a specific page from the database.
+     *
+     * @param connection the database connection
+     * @param pageable the pagination information
+     * @return a list of users on the specified page
+     * @throws SQLException if there is an error during the retrieval process
+     */
+    private List<User> findAllOnPage(Connection connection, Pageable pageable) throws SQLException {
+        List<User> usersOnPage = new ArrayList<>();
+        try(PreparedStatement statement = connection.prepareStatement(
+                "SELECT * FROM public.users ORDER BY id LIMIT ? OFFSET ?")) {
+            statement.setInt(1, pageable.getPageSize());
+            statement.setInt(2, pageable.getPageSize() * pageable.getPageNumber());
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    User u = new User(resultSet.getString("name"),
+                            resultSet.getString("email"),
+                            resultSet.getInt("age"),
+                            resultSet.getInt("id"));
+                    usersOnPage.add(u);
+                }
+            }
+        }catch (SQLException e) {
+            throw new RepositoryException("Error retrieving users on page: " + e.getMessage(), e);
+        }
+        return usersOnPage;
     }
 
 }

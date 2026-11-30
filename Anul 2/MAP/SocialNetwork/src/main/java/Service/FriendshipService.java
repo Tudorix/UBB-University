@@ -1,11 +1,15 @@
 package Service;
 
 import Domain.Friendship;
+import Domain.User;
 import Exceptions.DuplicateException;
 import Exceptions.EntityNotFoundException;
 import Repository.Repository;
+import Repository.FriendshipPagingRepository;
 import Utils.AdjacentGraph;
 import Utils.Graph;
+import Utils.Paging.Page;
+import Utils.Paging.Pageable;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -35,6 +39,24 @@ public class FriendshipService {
          * @return the list of friendships
          */
         return friendshipRepo.findAll();
+    }
+
+    /**
+     * Retrieves a page of friendships based on the provided page number and page size.
+     *
+     * @param PageNumber the page number
+     * @param PageSize the number of friendships per page
+     * @param uname the username of the user
+     * @return the page of friendships
+     */
+    public Page<User> getFriendships(int PageNumber, int PageSize, String uname) {
+        if(friendshipRepo instanceof FriendshipPagingRepository<Integer, Friendship> pagingRepository){
+            return pagingRepository.findFriendsOnPage(new Pageable(PageNumber,PageSize),uname);
+        }
+
+        throw new UnsupportedOperationException(
+                "Pagination is only available for DATABASE repositories"
+        );
     }
 
     public int comunities(){

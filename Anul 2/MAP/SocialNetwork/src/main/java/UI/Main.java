@@ -1,3 +1,5 @@
+package UI;
+
 import Domain.Friendship;
 import Domain.User;
 import Exceptions.RepositoryException;
@@ -6,13 +8,9 @@ import Repository.Repository;
 import Repository.factory.RepositoryFactory;
 import Service.FriendshipService;
 import Service.UserService;
-import UI.UI;
-import Utils.CriteriiUser;
 import Validator.FriendshipValidator;
 import Validator.UserValidator;
 import Validator.Validator;
-
-import java.util.function.Predicate;
 
 //TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or
 // click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
@@ -43,17 +41,7 @@ public class Main {
             FriendshipService friendshipService =
                     new FriendshipService(friendshipRepository, userService);
 
-            /*
-            Iterable<User> adults = userRepository.findAll(user -> user.getAge() >= 18);
-            adults.forEach(System.out::println);
-
-            Predicate<User> condition = CriteriiUser.minAge(20).negate().or(CriteriiUser.prefix('N'));
-
-            Iterable<User> users = userRepository.findAll(condition);
-            
-             */
-
-            UI ui = new UI(userService, friendshipService);
+            UI ui = new UI(userService, friendshipService, factory.getPageSize());
             ui.start();
         } catch (ValidationException | RepositoryException e) {
             System.out.println("Error: " + e.getMessage());

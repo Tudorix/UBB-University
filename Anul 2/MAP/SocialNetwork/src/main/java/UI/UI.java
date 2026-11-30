@@ -2,8 +2,11 @@ package UI;
 
 import Domain.Friendship;
 import Domain.User;
+import Exceptions.RepositoryException;
 import Service.FriendshipService;
 import Service.UserService;
+import Utils.Paging.Page;
+import Utils.Paging.Pageable;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -15,8 +18,9 @@ public class UI {
     FriendshipService friendshipService;
     boolean running = true;
     Scanner scanner = new Scanner(System.in);
+    int pageSize;
 
-    public UI(UserService userService, FriendshipService friendshipService) {
+    public UI(UserService userService, FriendshipService friendshipService,int PageSize) {
         /**
          * Constructor of UI class
          *
@@ -25,6 +29,7 @@ public class UI {
          */
         this.friendshipService = friendshipService;
         this.userService = userService;
+        this.pageSize = PageSize;
     }
 
     public void start() {
@@ -69,11 +74,43 @@ public class UI {
                     break;
                 case "3":
                     try{
-                        System.out.println("List of users:");
-                        Iterable<User> users = userService.getAllUsers();
-                        users.forEach(System.out::println);
+                        int pageNumber = 0;
+                        boolean inPage = true;
+                        while (inPage) {
+                            Page<User> page = userService.pagedUsers(pageNumber, pageSize);
+                            int totalPages = (page.getTotalNumberOfElements() + pageSize - 1) / pageSize;
+
+                            if (totalPages == 0) {
+                                System.out.println("No users found.");
+                                break;
+                            }
+
+                            System.out.println("Page " + (pageNumber + 1) + "/" + totalPages + ":");
+                            page.getElementsOnPage().forEach(m -> System.out.println("  " + m));
+
+                            System.out.print("[n]ext, [p]revious, [q]uit: ");
+                            switch (scanner.nextLine().trim().toLowerCase()) {
+                                case "n" -> {
+                                    if(pageNumber < totalPages - 1) {
+                                        pageNumber++;
+                                    } else {
+                                        System.out.println("Already on the last page");
+                                    }
+                                }
+                                case "p" -> {
+                                    if(pageNumber > 0) {
+                                        pageNumber--;
+                                    } else {
+                                        System.out.println("Already on the first page");
+                                    }
+                                }
+                                case "q" -> { inPage = false;}
+                                default -> System.out.println("Unknown command");
+                            }
+                        }
                     }
-                    catch (Exception e) {
+                    catch (RepositoryException | IllegalArgumentException |
+                           UnsupportedOperationException e) {
                         System.out.println(e.getMessage());
                     }
                     break;
@@ -135,9 +172,49 @@ public class UI {
                     break;
                 case "9":
                     try {
-                        System.out.println("Enter user id to see friends User:");
-                        int id = Optional.of(scanner.nextLine()).map(Integer::parseInt).orElseThrow();
-                        userService.getFriends(id).forEach(System.out::println);
+                        System.out.println("Enter username to see friends:");
+                        String uname = Optional.of(scanner.nextLine()).orElseThrow();
+                        try{
+                            int pageNumber = 0;
+                            boolean inPage = true;
+                            while (inPage) {
+                                Page<User> page = friendshipService.getFriendships(pageNumber, pageSize,uname);
+                                int totalPages = (page.getTotalNumberOfElements() + pageSize - 1) / pageSize;
+
+                                if (totalPages == 0) {
+                                    System.out.println("No users found.");
+                                    break;
+                                }
+
+                                System.out.println("Page " + (pageNumber + 1) + "/" + totalPages + ":");
+                                page.getElementsOnPage().forEach(m -> System.out.println("  " + m));
+
+                                System.out.print("[n]ext, [p]revious, [q]uit: ");
+                                switch (scanner.nextLine().trim().toLowerCase()) {
+                                    case "n" -> {
+                                        if(pageNumber < totalPages - 1) {
+                                            pageNumber++;
+                                        } else {
+                                            System.out.println("Already on the last page");
+                                        }
+                                    }
+                                    case "p" -> {
+                                        if(pageNumber > 0) {
+                                            pageNumber--;
+                                        } else {
+                                            System.out.println("Already on the first page");
+                                        }
+                                    }
+                                    case "q" -> { inPage = false;}
+                                    default -> System.out.println("Unknown command");
+                                }
+                            }
+                        }
+                        catch (RepositoryException | IllegalArgumentException |
+                               UnsupportedOperationException e) {
+                            System.out.println(e.getMessage());
+                        }
+                        break;
                     }
                     catch (Exception e) {
                         System.out.println(e.getMessage());

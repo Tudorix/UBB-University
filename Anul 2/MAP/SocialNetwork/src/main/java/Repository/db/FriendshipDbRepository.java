@@ -4,6 +4,9 @@ import Domain.Friendship;
 import Domain.User;
 import Exceptions.RepositoryException;
 import Repository.Repository;
+import Repository.FriendshipPagingRepository;
+import Utils.Paging.Page;
+import Utils.Paging.Pageable;
 import Validator.Validator;
 
 import javax.xml.transform.Result;
@@ -12,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 
-public class FriendshipDbRepository implements Repository<Integer, Friendship> {
+public class FriendshipDbRepository implements FriendshipPagingRepository<Integer, Friendship> {
     private String url;
     private String username;
     private String password;
@@ -191,6 +194,163 @@ public class FriendshipDbRepository implements Repository<Integer, Friendship> {
         }
 
         return null;
+    }
+
+    /**
+     * Counts the total number of friendships in the database.
+     *
+     * @param connection the database connection
+     * @return the total number of friendships
+     * @throws SQLException if there is an error during the counting process
+     */
+    private int count(Connection connection) throws SQLException{
+        String sql = "SELECT COUNT(*) AS count FROM public.friendships";
+        try(PreparedStatement statement = connection.prepareStatement(sql);
+            ResultSet result = statement.executeQuery()){
+            int totalFriendships = 0;
+            if(result.next()){
+                totalFriendships = result.getInt("count");
+            }
+            return totalFriendships;
+        }
+    }
+
+    /**
+     * Retrieves a page of friendships from the database based on the provided pagination information.
+     *
+     * @param pageable the pagination information, including page number and page size
+     * @return a Page object containing the friendships on the specified page and the total number of friendships
+     * @throws RepositoryException if there is an error during the retrieval process
+     */
+    @Override
+    public Page<Friendship> findAllOnPage(Pageable pageable){
+        try(Connection connection = DriverManager.getConnection(url,username,password)){
+            int totalFriendships = count(connection);
+            List<Friendship> friendshipsOnPage;
+            if(totalFriendships > 0){
+                friendshipsOnPage = finaAllOnPage(connection,pageable);
+            }else{
+                friendshipsOnPage = new ArrayList<>();
+            }
+            return new Page<Friendship>(friendshipsOnPage,totalFriendships);
+        }
+        catch (SQLException e){
+            throw new RepositoryException("Error in paging : " + e.getMessage(),e);
+        }
+    }
+
+    /**
+     * Retrieves a list of friendships on a specific page from the database.
+     *
+     * @param connection the database connection
+     * @param pageable the pagination information
+     * @return a list of friendships on the specified page
+     * @throws SQLException if there is an error during the retrieval process
+     */
+    private List<Friendship> finaAllOnPage(Connection connection, Pageable pageable) throws SQLException{
+        List<Friendship> friendshipsOnPage = new ArrayList<>();
+        String sql = "SELECT * FROM public.friendships ORDER BY id LIMIT ? OFFSET ?";
+        try(PreparedStatement statement = connection.prepareStatement(sql)){
+            statement.setInt(1,pageable.getPageSize());
+            statement.setInt(2,pageable.getPageSize() * pageable.getPageNumber());
+            try(ResultSet result = statement.executeQuery()){
+                while(result.next()){
+                    Friendship f = new Friendship(result.getInt("id"),
+                            result.getString("user1"),
+                            result.getString("user2"),
+                            result.getTimestamp("friendship_date").toLocalDateTime());
+                    friendshipsOnPage.add(f);
+                }
+            }
+        }catch (SQLException e){
+            throw new RepositoryException("Error retrieving friendships on page: " + e.getMessage(), e);
+        }
+        return friendshipsOnPage;
+    }
+
+    /**
+     * Counts the number of friends for a given user in the database.
+     *
+     * @param connection the database connection
+     * @param uname the username of the user whose friends are to be counted
+     * @return the total number of friends for the specified user
+     * @throws SQLException if there is an error during the counting process
+     */
+    private int countFriends(Connection connection, String uname) throws SQLException{
+        String sql = "SELECT COUNT(*) AS count FROM public.friendships WHERE user1 = ? OR user2 = ?";
+        try(PreparedStatement statement = connection.prepareStatement(sql)){
+            statement.setString(1,uname);
+            statement.setString(2,uname);
+            try(ResultSet result = statement.executeQuery()) {
+                int totalFriendships = 0;
+                if (result.next()) {
+                    totalFriendships = result.getInt("count");
+                }
+                return totalFriendships;
+            }
+        }
+    }
+
+    /**
+     * Finds a page of friends for a given user.
+     *
+     * @param pageable the pagination information
+     * @param uname the username of the user
+     * @return a page of friends
+     */
+    @Override
+    public Page<User> findFriendsOnPage(Pageable pageable, String uname){
+        try(Connection connection = DriverManager.getConnection(url,username,password)){
+            int totalFriendships = countFriends(connection,uname);
+            List<User> friendshipsOnPage;
+            if(totalFriendships > 0){
+                friendshipsOnPage = findFriendsOnPage(connection,pageable,uname);
+            }else{
+                friendshipsOnPage = new ArrayList<>();
+            }
+            return new Page<User>(friendshipsOnPage,totalFriendships);
+        }
+        catch (SQLException e){
+            throw new RepositoryException("Error in paging : " + e.getMessage(),e);
+        }
+    }
+
+    /**
+     * Retrieves a list of friends for a given user on a specific page.
+     *
+     * @param connection the database connection
+     * @param pageable the pagination information
+     * @param uname the username of the user
+     * @return a list of friends for the specified user on the given page
+     * @throws SQLException if there is an error during the retrieval process
+     */
+    private List<User> findFriendsOnPage(Connection connection, Pageable pageable, String uname) throws SQLException{
+        List<User> friendshipsOnPage = new ArrayList<>();
+        String sql = "SELECT u.*\n" +
+                "FROM public.users u\n" +
+                "JOIN public.friendships f\n" +
+                "    ON (f.user1 = ? AND u.name = f.user2)\n" +
+                "    OR (f.user2 = ? AND u.name = f.user1)\n" +
+                "ORDER BY u.id\n" +
+                "LIMIT ? OFFSET ?";
+        try(PreparedStatement statement = connection.prepareStatement(sql)){
+            statement.setString(1,uname);
+            statement.setString(2,uname);
+            statement.setInt(3,pageable.getPageSize());
+            statement.setInt(4,pageable.getPageSize() * pageable.getPageNumber());
+            try(ResultSet resultSet = statement.executeQuery()){
+                while(resultSet.next()){
+                    User u = new User(resultSet.getString("name"),
+                            resultSet.getString("email"),
+                            resultSet.getInt("age"),
+                            resultSet.getInt("id"));
+                    friendshipsOnPage.add(u);
+                }
+            }
+        }catch (SQLException e){
+            throw new RepositoryException("Error retrieving friendships on page: " + e.getMessage(), e);
+        }
+        return friendshipsOnPage;
     }
 
 }

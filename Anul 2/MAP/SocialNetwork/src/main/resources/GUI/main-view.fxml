@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import java.lang.*?>
+<?import java.util.*?>
+<?import javafx.scene.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<HBox xmlns="http://javafx.com/javafx"
+      xmlns:fx="http://javafx.com/fxml"
+      prefHeight="500" prefWidth="1200"
+      spacing="10"
+      fx:controller="GUI.MainController">
+
+    <VBox spacing="10" alignment="CENTER_LEFT" prefWidth="400">
+        <Label text="Users"/>
+
+        <TableView fx:id="usersTable">
+            <columns>
+                <TableColumn fx:id="idColumn" text="ID"/>
+                <TableColumn fx:id="nameColumn" text="Name"/>
+                <TableColumn fx:id="emailColumn" text="Email"/>
+                <TableColumn fx:id="ageColumn" text="Age"/>
+            </columns>
+        </TableView>
+
+        <HBox spacing="10" alignment="CENTER">
+            <Button text="Previous" onAction="#previous"/>
+            <Label fx:id="pageLabel" text="Page 1/1"/>
+            <Button text="Next" onAction="#next"/>
+        </HBox>
+
+        <HBox spacing="10" alignment="CENTER">
+            <Button text="Add" onAction="#addUser"/>
+            <Button text="Edit" onAction="#editUser"/>
+            <Button text="Delete" onAction="#deleteUser"/>
+        </HBox>
+    </VBox>
+
+    <VBox spacing="10" alignment="CENTER" prefWidth="400">
+        <Label text="Friends"/>
+
+        <TableView fx:id="friendsTable">
+            <columns>
+                <TableColumn fx:id="friendNameColumn" text="Name"/>
+                <TableColumn fx:id="friendEmailColumn" text="Email"/>
+                <TableColumn fx:id="friendAgeColumn" text="Age"/>
+            </columns>
+        </TableView>
+
+        <HBox spacing="10" alignment="CENTER">
+            <Button text="PreviousFriends" onAction="#previousFriends"/>
+            <Label fx:id="friendPageLabel" text="Page 1/1"/>
+            <Button text="NextFriends" onAction="#nextFriends"/>
+        </HBox>
+    </VBox>
+
+    <VBox spacing="10" alignment="CENTER_RIGHT" prefWidth="400">
+        <Label text="Friend Requests"/>
+
+        <TableView fx:id="friendRequestsTable">
+            <columns>
+                <TableColumn fx:id="requestSenderColumn" text="Sender"/>
+                <TableColumn fx:id="requestReceiverColumn" text="Receiver"/>
+                <TableColumn fx:id="requestStatusColumn" text="Status"/>
+            </columns>
+        </TableView>
+
+        <HBox spacing="10" alignment="CENTER">
+            <Button text="Accept" onAction="#acceptFriendRequest"/>
+            <Button text="Reject" onAction="#rejectFriendRequest"/>
+            <ChoiceBox fx:id="requestChoiceBox" prefWidth="150"/>
+            <Button text="Send" onAction="#sendFriendRequest"/>
+        </HBox>
+    </VBox>
+
+</HBox>
